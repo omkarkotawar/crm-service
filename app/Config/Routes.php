@@ -47,6 +47,37 @@ $routes->group('customer', ['filter' => 'role:customer,admin,engineer'], static 
     $routes->get('dashboard', 'CustomerDashboard::index');
 });
 
+$routes->get('customer/dashboard', 'CustomerController::dashboard');
+$routes->get('engineer/dashboard', 'EngineerController::dashboard');
+
+/*
+*Customer Routes
+*
+*/
+$routes->group('customer', ['filter' => 'customerAuth'], function ($routes) {
+    $routes->get('my-tickets', 'Customer\MyTicketsController::index');
+    $routes->get('ticket-details/(:num)', 'Customer\MyTicketsController::details/$1');
+
+    $routes->get('my-invoices', 'Customer\MyInvoicesController::index');
+    $routes->get('invoice-details/(:num)', 'Customer\MyInvoicesController::details/$1');
+});
+
+
+/* Engineer Routes*/
+
+$routes->group('engineer', ['filter' => 'engineerAuth'], function ($routes) {
+    $routes->get('assigned-jobs', 'Engineer\AssignedJobsController::index');
+     $routes->get('job-details/(:num)', 'Engineer\AssignedJobsController::details/$1');
+    $routes->post('job-update', 'Engineer\AssignedJobsController::update');
+
+    $routes->get('profile', 'Engineer\ProfileController::index');
+    $routes->post('profile/update', 'Engineer\ProfileController::update');
+});
+
+
+
+
+
 /**
  * Quick debug route (optional)
  */
