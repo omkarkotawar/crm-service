@@ -24,6 +24,7 @@ class Filters extends BaseFilters
         'invalidchars'  => InvalidChars::class,
         'secureheaders' => SecureHeaders::class,
 
+
         'cors'          => Cors::class,
         'forcehttps'    => ForceHTTPS::class,
         'pagecache'     => PageCache::class,
@@ -31,6 +32,8 @@ class Filters extends BaseFilters
 
         'auth'          => \App\Filters\AuthFilter::class,
         'role'          => \App\Filters\RoleFilter::class,
+        'customerAuth' => \App\Filters\CustomerAuth::class,
+
     ];
 
     public array $required = [

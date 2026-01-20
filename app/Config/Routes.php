@@ -37,10 +37,16 @@ $routes->get('logout', 'Auth::logout');
  */
 $routes->group('admin', ['filter' => 'role:admin'], static function ($routes) {
     $routes->get('dashboard', 'AdminDashboard::index');
+    $routes->get('tickets', 'Admin\AdminTicketsController::index');
+
+    $routes->get('tickets/assign/(:num)', 'Admin\AdminTicketsController::assign/$1');
+    $routes->post('tickets/assign/(:num)', 'Admin\AdminTicketsController::saveAssign/$1');
 });
 
 $routes->group('engineer', ['filter' => 'role:engineer'], static function ($routes) {
-    $routes->get('dashboard', 'EngineerDashboard::index');
+    $routes->get('tickets', 'Engineer\EngineerTicketsController::index');
+    $routes->get('tickets/edit/(:num)', 'Engineer\EngineerTicketsController::edit/$1');
+    $routes->post('tickets/update/(:num)', 'Engineer\EngineerTicketsController::update/$1');
 });
 
 $routes->group('customer', ['filter' => 'role:customer,admin,engineer'], static function ($routes) {
