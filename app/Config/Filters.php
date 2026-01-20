@@ -30,6 +30,7 @@ class Filters extends BaseFilters
         'pagecache'     => PageCache::class,
         'performance'   => PerformanceMetrics::class,
 
+        'admin'         => \App\Filters\AdminFilter::class,
         'auth'          => \App\Filters\AuthFilter::class,
         'role'          => \App\Filters\RoleFilter::class,
         'customerAuth' => \App\Filters\CustomerAuth::class,
@@ -44,8 +45,8 @@ class Filters extends BaseFilters
         ],
         'after' => [
             'toolbar',
-            // 'performance',
-            // 'pagecache',
+            'performance',
+            'pagecache',
         ],
     ];
 

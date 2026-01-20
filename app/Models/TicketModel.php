@@ -11,13 +11,10 @@ class TicketModel extends Model
 
     protected $allowedFields = [
         'customer_id',
+        'service_id',
         'engineer_id',
-        'subject',
-        'description',
-        'status',
-        'priority',
-        'remarks',
-        'created_at',
-        'updated_at'
+        'status'
     ];
+
+    protected $useTimestamps = true;
 }
