@@ -35,9 +35,7 @@ $routes->get('/', 'Home::index');
 $routes->match(['GET','POST'], 'login', 'Auth::login');
 $routes->match(['GET','POST'], 'register', 'Auth::register');
 $routes->get('logout', 'Auth::logout');
-
-<<<<<<< HEAD
-/**
+/*
  * Dashboards (role protected)
  */
 $routes->group('admin', ['filter' => 'role:admin'], static function ($routes) {
@@ -49,10 +47,12 @@ $routes->group('admin', ['filter' => 'role:admin'], static function ($routes) {
 });
 
 $routes->group('engineer', ['filter' => 'role:engineer'], static function ($routes) {
+    $routes->get('dashboard', 'EngineerDashboard::index');
+
     $routes->get('tickets', 'Engineer\EngineerTicketsController::index');
     $routes->get('tickets/edit/(:num)', 'Engineer\EngineerTicketsController::edit/$1');
     $routes->post('tickets/update/(:num)', 'Engineer\EngineerTicketsController::update/$1');
-=======
+});
 /*
 |--------------------------------------------------------------------------
 | Dashboards (Role Protected)
@@ -64,7 +64,6 @@ $routes->group('admin', ['filter' => 'role:admin'], function ($routes) {
 
 $routes->group('engineer', ['filter' => 'role:engineer'], function ($routes) {
     $routes->get('dashboard', 'EngineerDashboard::index');
->>>>>>> 4685dbcfd13f20c33c3f021fb4471712f02212c2
 });
 
 $routes->group('customer', ['filter' => 'role:customer,admin,engineer'], function ($routes) {

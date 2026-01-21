@@ -3,63 +3,74 @@
 namespace App\Controllers\Admin;
 
 use App\Controllers\BaseController;
+use App\Models\TicketModel;
+use App\Models\UserModel;
 
 class AdminTicketsController extends BaseController
 {
     public function index()
     {
-    $db = \Config\Database::connect();
+        $ticketModel = new TicketModel();
+        $userModel   = new UserModel();
 
-    $tickets = $db->table('tickets')
-        ->select('tickets.*, users.name as customer_name')
-        ->join('users', 'users.id = tickets.customer_id')
-        ->orderBy('tickets.created_at', 'DESC')
-        ->get()
-        ->getResult();
+        $tickets = $ticketModel
+            ->select('
+                tickets.id,
+                tickets.description,
+                tickets.status,
+                customers.name AS customer_name,
+                engineers.name AS engineer_name
+            ')
+            ->join('users customers', 'customers.id = tickets.customer_id')
+            ->join('users engineers', 'engineers.id = tickets.engineer_id', 'left')
+            ->findAll();
 
-    return view('admin/tickets/index', [
-        'tickets' => $tickets
-    ]);
+        $engineers = $userModel
+            ->select('id, name')
+            ->where('role', 'engineer')
+            ->findAll();
+
+        return view('admin/tickets/index', [
+            'tickets'   => $tickets,
+            'engineers' => $engineers
+        ]);
     }
+
+    // 🔹 SHOW ASSIGN PAGE
     public function assign($ticketId)
-{
-    $db = \Config\Database::connect();
+    {
+        $ticketModel = new TicketModel();
+        $userModel   = new UserModel();
 
-    // Fetch ticket
-    $ticket = $db->table('tickets')
-        ->where('id', $ticketId)
-        ->get()
-        ->getRow();
+        $ticket = $ticketModel->find($ticketId);
 
-    // Fetch engineers
-    $engineers = $db->table('users')
-        ->where('role', 'engineer')
-        ->get()
-        ->getResult();
+        if (!$ticket) {
+            return redirect()->to('admin/tickets');
+        }
 
+        $engineers = $userModel
+            ->select('id, name')
+            ->where('role', 'engineer')
+            ->findAll();
 
-    return view('admin/tickets/assign', [
-        'ticket' => $ticket,
-        'engineers' => $engineers
-    ]);
-}
+        return view('admin/tickets/assign', [
+            'ticket'    => $ticket,
+            'engineers' => $engineers
+        ]);
+    }
 
-public function saveAssign($ticketId)
-{
-    $engineerId = $this->request->getPost('engineer_id');
+    // 🔹 SAVE ASSIGNMENT
+    public function saveAssign($ticketId)
+    {
+        $engineerId = $this->request->getPost('engineer_id');
 
-    $db = \Config\Database::connect();
-
-    $db->table('tickets')
-        ->where('id', $ticketId)
-        ->update([
+        $ticketModel = new TicketModel();
+        $ticketModel->update($ticketId, [
             'engineer_id' => $engineerId,
-            'status' => 'Assigned'
+            'status'      => 'Assigned'
         ]);
 
-    return redirect()->to('/admin/tickets')
-        ->with('success', 'Engineer assigned successfully');
-}
-
-
+        return redirect()->to('admin/tickets')
+            ->with('success', 'Engineer assigned successfully');
+    }
 }
