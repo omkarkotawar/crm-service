@@ -4,159 +4,116 @@ namespace App\Controllers\Admin;
 
 use App\Controllers\BaseController;
 use App\Models\TicketModel;
-use App\Models\CustomerModel;
-use App\Models\ServiceModel;
-use App\Models\EngineerModel;
+use Config\Database;
 
 class TicketsController extends BaseController
 {
     protected $ticketModel;
-    protected $customerModel;
-    protected $serviceModel;
-    protected $engineerModel;
+    protected $db;
 
     public function __construct()
     {
-        $this->ticketModel   = new TicketModel();
-        $this->customerModel = new CustomerModel();
-        $this->engineerModel = new EngineerModel();
-        $this->serviceModel  = new ServiceModel();
+        $this->ticketModel = new TicketModel();
+        $this->db = Database::connect();
     }
 
-    private function isValidStatusChange(string $current, string $new): bool
+    // ===============================
+    // TICKETS OVERVIEW (ADMIN)
+    // ===============================
+public function index()
 {
-    $flow = [
-        'Open'        => ['Assigned'],
-        'Assigned'    => ['In Progress'],
-        'In Progress' => ['Closed'],
-        'Closed'      => []
-    ];
-
-    return in_array($new, $flow[$current] ?? []);
-}
-
-// Helper to get the next allowed status
-private function getNextAllowedStatus(string $current): ?string
-{
-    return match ($current) {
-        'Open'        => 'Assigned',
-        'Assigned'    => 'In Progress',
-        'In Progress' => 'Closed',
-        default       => null,
-    };
-}
-
-
-    // ✅ TASK 5: ADMIN TICKET OVERVIEW
-    public function index()
-{
-    $status      = $this->request->getGet('status');
+    $status = $this->request->getGet('status');
     $engineer_id = $this->request->getGet('engineer_id');
 
-    $builder = $this->ticketModel
-        ->select('
-            tickets.*,
-            customers.name AS customer_name,
-            services.service_name AS service_name,
-            engineers.name AS engineer_name
-        ')
-        ->join('customers', 'customers.id = tickets.customer_id', 'left')
-        ->join('services', 'services.id = tickets.service_id', 'left')
-        ->join('engineers', 'engineers.id = tickets.engineer_id', 'left');
+    $builder = $this->db->table('tickets');
+    $builder->select('
+        tickets.id,
+        tickets.service,
+        tickets.status,
+        customers.name AS customer_name,
+        users.name AS engineer_name
+    '); // These aliases 'customer_name' and 'engineer_name' are what the View now uses
+    $builder->join('customers', 'customers.id = tickets.customer_id', 'left');
+    $builder->join('users', 'users.id = tickets.engineer_id', 'left');
 
-    if (!empty($status)) {
+    // STATUS FILTER
+    if ($status && $status !== 'all') {
         $builder->where('tickets.status', $status);
     }
 
-    if (!empty($engineer_id)) {
+    // ENGINEER FILTER
+    if ($engineer_id && $engineer_id !== 'all') {
         $builder->where('tickets.engineer_id', $engineer_id);
     }
 
-    $data['tickets']   = $builder->findAll();
-    $data['engineers'] = $this->engineerModel->findAll();
+    $tickets = $builder->orderBy('tickets.id', 'DESC')->get()->getResultArray();
 
-    return view('admin/tickets/index', $data);
+    // Engineers for filter dropdown
+    $engineers = $this->db->table('users')
+        ->select('id, name')
+        ->where('role', 'engineer')
+        ->get()
+        ->getResultArray();
+
+    return view('admin/tickets/index', [
+        'tickets' => $tickets,
+        'engineers' => $engineers
+    ]);
 }
 
 
-
-    // ✅ READ ONLY VIEW
+    // ===============================
+    // VIEW SINGLE TICKET
+    // ===============================
     public function view($id)
-{
-    $ticket = $this->ticketModel->find($id);
+    {
+        $ticket = $this->db->table('tickets')
+            ->select("
+                tickets.*,
+                IFNULL(customers.name, customers.email) AS customer_name,
+                users.name AS engineer_name
+            ")
+            ->join('customers', 'customers.id = tickets.customer_id', 'left')
+            ->join('users', 'users.id = tickets.engineer_id', 'left')
+            ->where('tickets.id', $id)
+            ->get()
+            ->getRowArray();
 
-    if (!$ticket) {
-        return redirect()->to('/admin/tickets')
-            ->with('error', 'Ticket not found');
+        if (!$ticket) {
+            return redirect()->to('/admin/tickets');
+        }
+
+        $engineers = $this->db->table('users')
+            ->select('id, name')
+            ->where('role', 'engineer')
+            ->get()
+            ->getResultArray();
+
+        return view('admin/tickets/view', [
+            'ticket'    => $ticket,
+            'engineers' => $engineers
+        ]);
     }
 
-    $customer = null;
-    $service  = null;
-    $engineer = null;
+    // ===============================
+    // ASSIGN ENGINEER
+    // ===============================
+    public function assign($ticketId)
+    {
+        $engineerId = $this->request->getPost('engineer_id');
 
-    if (!empty($ticket['customer_id'])) {
-        $customer = $this->customerModel->find($ticket['customer_id']);
+        if (!$engineerId) {
+            return redirect()->to('/admin/tickets');
+        }
+
+        $this->ticketModel
+            ->where('id', $ticketId)
+            ->set([
+                'engineer_id' => $engineerId,
+                'status'      => 'in_progress'
+            ])
+            ->update();
+
+        return redirect()->to('/admin/tickets');
     }
-
-    if (!empty($ticket['service_id'])) {
-        $service = $this->serviceModel->find($ticket['service_id']);
-    }
-
-    if (!empty($ticket['engineer_id'])) {
-        $engineer = $this->engineerModel->find($ticket['engineer_id']);
-    }
-
-    return view('admin/tickets/view', [
-        'ticket'    => $ticket,
-        'customer'  => $customer,
-        'service'   => $service,
-        'engineer'  => $engineer,
-        'engineers' => $this->engineerModel->where('status', 1)->findAll()
-    ]);
-}
-
-
-
-//Assign Ticket to Engineer with Status Change
-    public function assign($id)
-{
-    $ticket = $this->ticketModel->find($id);
-
-    if (!$ticket) {
-        return redirect()->back()->with('error', 'Ticket not found');
-    }
-
-    $engineerId = $this->request->getPost('engineer_id');
-
-    if (!$engineerId) {
-        return redirect()->back()->with('error', 'Engineer is required');
-    }
-
-    // Determine next allowed status
-    $nextStatus = $this->getNextAllowedStatus($ticket['status']);
-
-    if ($nextStatus === null) {
-        return redirect()->back()->with('error', 'Ticket is already closed');
-    }
-    
-    // Validate input
-    $rules = [
-        'engineer_id' => 'required|numeric',
-        'status'      => 'required'
-    ];
-
-    if (! $this->validate($rules)) {
-        return redirect()->back()
-            ->withInput()
-            ->with('error', 'Invalid input');
-    }
-
-    $this->ticketModel->update($id, [
-        'engineer_id' => $engineerId,
-        'status'      => $nextStatus
-    ]);
-
-    return redirect()->to('/admin/tickets')
-        ->with('success', 'Ticket updated successfully');
-}
 }

@@ -1,26 +1,30 @@
-<h2>Services List</h2>
+<h2>Customer Raised Services</h2>
 
-<?php if (session()->getFlashdata('success')): ?>
-    <p style="color:green;"><?= session()->getFlashdata('success') ?></p>
-<?php endif; ?>
-
-
-<table border="1" cellpadding="5">
+<table border="1" cellpadding="8" cellspacing="0">
     <tr>
-        <th>ID</th>
-        <th>Service Name</th>
+        <th>Ticket ID</th>
+        <th>Customer Name</th>
+        <th>Service</th>
         <th>Description</th>
+        <th>Status</th>
     </tr>
 
     <?php if (!empty($services)): ?>
-        <?php foreach ($services as $service): ?>
+        <?php foreach ($services as $s): ?>
             <tr>
-                <td><?= esc($service['id']) ?></td>
-                <td><?= esc($service['service_name']) ?></td>
-                <td><?= esc($service['description']) ?></td>
+                <td><?= esc($s['id']) ?></td>
+                <td><?= esc($s['customer_name']) ?></td>
+                <td><?= esc($s['service']) ?></td>
+                <td><?= esc($s['description']) ?></td>
+                <td><?= esc($s['status']) ?></td>
             </tr>
         <?php endforeach; ?>
     <?php else: ?>
-        <tr><td colspan="4">No services found</td></tr>
+        <tr>
+            <td colspan="5">No services raised yet</td>
+        </tr>
     <?php endif; ?>
 </table>
+
+<br>
+<a href="<?= base_url('admin/dashboard') ?>">← Back</a>

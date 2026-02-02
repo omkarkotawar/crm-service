@@ -11,17 +11,14 @@ class Auth extends BaseController
     {
         $session = session();
 
-        // Already logged in -> role dashboard
         if ($session->get('logged_in') === true) {
             return $this->redirectByRole((string) $session->get('role'));
         }
 
-        // POST: attempt login
         if ($this->request->getMethod(true) === 'POST') {
             $email    = strtolower(trim((string) $this->request->getPost('email')));
             $password = (string) $this->request->getPost('password');
 
-            // Basic validation
             if ($email === '' || $password === '') {
                 return redirect()->back()->withInput()->with('error', 'Email and password are required.');
             }
@@ -30,39 +27,26 @@ class Auth extends BaseController
                 return redirect()->back()->withInput()->with('error', 'Please enter a valid email address.');
             }
 
-            try {
-                $users = new UserModel();
-                $user  = $users->where('email', $email)->where('is_active', 1)->first();
-            } catch (\Throwable $e) {
-                // DB/model error
-                return redirect()->back()->withInput()->with('error', 'Login failed due to a server error. Please try again.');
-            }
+            $users = new UserModel();
+            $user  = $users->where('email', $email)->where('is_active', 1)->first();
 
-            if (!$user) {
+            if (!$user || !password_verify($password, (string) $user['password_hash'])) {
                 return redirect()->back()->withInput()->with('error', 'Invalid credentials.');
             }
 
-            if (!password_verify($password, (string) $user['password_hash'])) {
-                return redirect()->back()->withInput()->with('error', 'Invalid credentials.');
-            }
-
-            // Success
             $session->regenerate(true);
             $session->set([
                 'logged_in' => true,
                 'user_id'   => (int) $user['id'],
                 'name'      => (string) $user['name'],
                 'email'     => (string) $user['email'],
-                'role'      => (string) $user['role'], // admin/engineer/customer
+                'role'      => (string) $user['role'],
             ]);
 
             return $this->redirectByRole((string) $user['role']);
         }
 
-        // GET: show login
-        return view('auth/login', [
-            // view can read session('error'), session('success')
-        ]);
+        return view('auth/login');
     }
 
     public function register()
@@ -70,20 +54,18 @@ class Auth extends BaseController
         helper(['form']);
         $session = session();
 
-        // GET: show register
         if ($this->request->getMethod(true) !== 'POST') {
             return view('auth/register');
         }
-
-        
         $rules = [
             'name'     => 'required|min_length[2]|max_length[100]',
             'email'    => 'required|valid_email|max_length[150]',
             'password' => 'required|min_length[6]|max_length[255]',
             'role'     => 'required|in_list[customer,engineer,admin]',
+            'phone'    => 'required|min_length[8]|max_length[20]',
+            'address'  => 'required|min_length[5]|max_length[255]',
         ];
 
-        
         if (!$this->validate($rules)) {
             return view('auth/register', [
                 'validation' => $this->validator,
@@ -94,39 +76,33 @@ class Auth extends BaseController
         $email    = strtolower(trim((string) $this->request->getPost('email')));
         $password = (string) $this->request->getPost('password');
         $role     = strtolower(trim((string) $this->request->getPost('role')));
+        $phone    = trim((string) $this->request->getPost('phone'));
+        $address  = trim((string) $this->request->getPost('address'));
 
-        
-        // Do not allow public registration as admin.
-        // Comment this block if you want to allow it.
         if ($role === 'admin') {
             return redirect()->back()->withInput()->with('error', 'Admin registration is not allowed.');
         }
 
-       
-        try {
-            $db = \Config\Database::connect();
+        $db = \Config\Database::connect();
 
-            // Duplicate email check
-            $exists = $db->table('users')->where('email', $email)->get()->getRowArray();
-            if ($exists) {
-                return redirect()->back()->withInput()->with('error', 'Email already registered.');
-            }
+        $exists = $db->table('users')->where('email', $email)->get()->getRowArray();
+        if ($exists) {
+            return redirect()->back()->withInput()->with('error', 'Email already registered.');
+        }
 
-            $ok = $db->table('users')->insert([
-                'name'          => $name,
-                'email'         => $email,
-                'password_hash' => password_hash($password, PASSWORD_BCRYPT),
-                'role'          => $role,
-                'is_active'     => 1, // if your table has it
-                'created_at'    => date('Y-m-d H:i:s'),
-            ]);
+        $ok = $db->table('users')->insert([
+            'name'          => $name,
+            'email'         => $email,
+            'password_hash' => password_hash($password, PASSWORD_BCRYPT),
+            'role'          => $role,
+            'phone'         => $phone,     
+            'address'       => $address,   
+            'is_active'     => 1,
+            'created_at'    => date('Y-m-d H:i:s'),
+        ]);
 
-            if (!$ok) {
-                return redirect()->back()->withInput()->with('error', 'Registration failed. Please try again.');
-            }
-        } catch (\Throwable $e) {
-            // Any DB error / missing column / table issue etc.
-            return redirect()->back()->withInput()->with('error', 'Registration failed due to a server error.');
+        if (!$ok) {
+            return redirect()->back()->withInput()->with('error', 'Registration failed. Please try again.');
         }
 
         $session->setFlashdata('success', 'Account created successfully. Please login.');

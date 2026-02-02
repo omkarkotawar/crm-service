@@ -8,15 +8,15 @@
             <!-- Brand Logo -->
             <a href="index" class="logo">
                 <span class="logo-light">
-                    <span class="logo-lg"><img src="<?= base_url(relativePath:'images/logo.png')?>" alt="logo"></span>
-                    <span class="logo-sm"><img src="<?= base_url(relativePath:'images/logo-dark.png')?>" alt="dark logo"></span>
+                    <span class="logo-lg"><img src="<?= base_url('images/logo.png') ?>" alt="logo"></span>
+                    <span class="logo-sm"><img src="<?= base_url('images/logo-dark.png') ?>" alt="dark logo"></span>
                 </span>
-                    <span class="logo-sm"><img src="<?= base_url(relativePath:'images/logo-sm.png')?>" alt="small logo"></span>
+                    <span class="logo-sm"><img src="<?= base_url('images/logo-sm.png') ?>" alt="small logo"></span>
                 </span>
 
                 <span class="logo-dark">
-                    <span class="logo-sm"><img src="<?= base_url('images/logo-dark.png')?>"alt="dark logo"></span>
-                    <span class="logo-sm"><img src="<?= base_url('images/logo-sm.png')?>"alt="small logo"></span>
+                    <span class="logo-sm"><img src="<?= base_url('images/logo-dark.png') ?>" alt="dark logo"></span>
+                    <span class="logo-sm"><img src="<?= base_url('images/logo-sm.png') ?>" alt="small logo"></span>
                 </span>
             </a>
 

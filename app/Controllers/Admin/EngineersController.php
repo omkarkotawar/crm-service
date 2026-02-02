@@ -3,109 +3,42 @@
 namespace App\Controllers\Admin;
 
 use App\Controllers\BaseController;
-use App\Models\EngineerModel;
+use App\Models\UserModel;
+use Config\Database;
 
 class EngineersController extends BaseController
 {
-    protected $engineerModel;
+    protected $db;
 
     public function __construct()
     {
-        $this->engineerModel = new EngineerModel();
+        $this->db = Database::connect();
     }
 
-    // LIST
     public function index()
     {
-        $data['engineers'] = $this->engineerModel
-            ->where('status', 1)
-            ->findAll();
+        $userModel = new UserModel();
 
-        return view('admin/engineers/index', $data);
-    }
+        $engineers = $userModel->where('role', 'engineer')->findAll();
 
-    // ADD FORM
-    public function add()
-    {
-        return view('admin/engineers/add');
-    }
+        // Fetch all tickets with customer and engineer names
+        $tickets = $this->db->table('tickets')
+            ->select('
+                tickets.id,
+                tickets.service,
+                tickets.status,
+                customers.name AS customer_name,
+                users.name AS engineer_name
+            ')
+            ->join('users customers', 'customers.id = tickets.customer_id', 'left')
+            ->join('users', 'users.id = tickets.engineer_id', 'left')
+            ->orderBy('tickets.id', 'DESC')
+            ->get()
+            ->getResultArray();
 
-    // STORE
-    public function store()
-    {
-        $rules = [
-            'name'  => 'required|min_length[3]',
-            'email' => 'required|valid_email',
-            'phone' => 'required|min_length[10]',
-            'skill' => 'required|min_length[2]'
-        ];
-
-        if (! $this->validate($rules)) {
-            return redirect()->back()
-                ->withInput()
-                ->with('errors', $this->validator->getErrors());
-        }
-
-        $this->engineerModel->insert([
-            'name'   => $this->request->getPost('name'),
-            'email'  => $this->request->getPost('email'),
-            'phone'  => $this->request->getPost('phone'),
-            'skill'  => $this->request->getPost('skill'),
-            'status' => 1
+        return view('admin/engineers/index', [
+            'engineers' => $engineers,
+            'tickets' => $tickets
         ]);
-
-        return redirect()->to('/admin/engineers')
-            ->with('success', 'Engineer added successfully');
-    }
-
-    // EDIT
-    public function edit($id)
-    {
-        $engineer = $this->engineerModel->find($id);
-
-        if (! $engineer) {
-            return redirect()->to('/admin/engineers')
-                ->with('error', 'Engineer not found');
-        }
-
-        return view('admin/engineers/add', [
-            'engineer' => $engineer
-        ]);
-    }
-
-    // UPDATE
-    public function update($id)
-    {
-        $rules = [
-            'name'  => 'required|min_length[3]',
-            'email' => 'required|valid_email',
-            'phone' => 'required|min_length[10]',
-            'skill' => 'required|min_length[2]'
-        ];
-
-        if (! $this->validate($rules)) {
-            return redirect()->back()
-                ->withInput()
-                ->with('errors', $this->validator->getErrors());
-        }
-
-        $this->engineerModel->update($id, [
-            'name'  => $this->request->getPost('name'),
-            'email' => $this->request->getPost('email'),
-            'phone' => $this->request->getPost('phone'),
-            'skill' => $this->request->getPost('skill')
-        ]);
-
-        return redirect()->to('/admin/engineers')
-            ->with('success', 'Engineer updated successfully');
-    }
-
-    // SOFT DELETE
-    public function delete($id)
-    {
-        $this->engineerModel->update($id, ['status' => 0]);
-
-        return redirect()->to('/admin/engineers')
-            ->with('success', 'Engineer deleted successfully');
     }
 }

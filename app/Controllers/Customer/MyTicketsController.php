@@ -3,45 +3,69 @@
 namespace App\Controllers\Customer;
 
 use App\Controllers\BaseController;
-use App\Models\TicketModel;
+use Config\Database;
 
 class MyTicketsController extends BaseController
 {
-    protected $ticketModel;
+    protected $db;
 
     public function __construct()
     {
-        $this->ticketModel = new TicketModel();
+        $this->db = Database::connect();
     }
 
+    // GET dashboard + my tickets
     public function index()
     {
         $customerId = session()->get('user_id');
 
-        $tickets = $this->ticketModel
-            ->where('customer_id', $customerId)
-            ->findAll();
+        $tickets = $this->db->table('tickets')
+            ->select('tickets.*, users.name AS engineer_name')
+            ->join('users', 'users.id = tickets.engineer_id', 'left')
+            ->where('tickets.customer_id', $customerId)
+            ->orderBy('tickets.id', 'DESC')
+            ->get()
+            ->getResultArray();
 
         return view('customer/my-tickets', [
             'tickets' => $tickets
         ]);
     }
 
-    public function details($id)
+    // POST create ticket
+    public function create()
     {
-        $customerId = session()->get('user_id');
-
-        $ticket = $this->ticketModel
-            ->where('id', $id)
-            ->where('customer_id', $customerId)
-            ->first();
-
-        if (!$ticket) {
-            throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound();
-        }
-
-        return view('customer/ticket-details', [
-            'ticket' => $ticket
+        $this->db->table('tickets')->insert([
+            'customer_id' => session()->get('user_id'),
+            'service'     => $this->request->getPost('service'),
+            'description' => $this->request->getPost('description'),
+            'status'      => 'open'
         ]);
+
+        return redirect()->to('customer/my-tickets');
     }
+
+    // VIEW ticket progress
+   public function view($id)
+{
+    $customerId = session()->get('user_id');
+
+    $ticket = $this->db->table('tickets')
+        ->select('tickets.*, users.name AS engineer_name')
+        ->join('users', 'users.id = tickets.engineer_id', 'left')
+        ->where('tickets.id', $id)
+        ->where('tickets.customer_id', $customerId)
+        ->get()
+        ->getRowArray();
+
+    if (!$ticket) {
+        return redirect()->to('customer/my-tickets');
+    }
+
+    // reuse existing my-tickets.php
+    return view('customer/my-tickets', [
+        'tickets' => [$ticket],   // single ticket as array
+        'singleView' => true
+    ]);
+}
 }
